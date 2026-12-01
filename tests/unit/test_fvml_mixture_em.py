@@ -270,6 +270,18 @@ def test_objective_never_decreases_and_dirichlet_keeps_weights_positive(dirichle
         assert np.all(fit.mixture.weights >= (dirichlet - 1.0) / (masses.sum() + 4 * (dirichlet - 1.0)) * (1 - 1e-9))
 
 
+@pytest.mark.parametrize("exponent", range(150, 171, 2))
+def test_a_dying_lobe_keeps_a_unit_mean(exponent: int) -> None:
+    """A lobe of weight 10^-exponent (resultant near 1e-160, where a plain norm loses precision) gets a unit mean."""
+    directions = _sphere_grid(4)
+    masses = np.ones(directions.shape[0])
+    weight = 10.0**-exponent
+    start = FvmlMixture([0.5, 0.5 - weight, weight], [Z_AXIS, X_AXIS], [10.0, 10.0])
+    fit = fit_fvml_mixture(directions, masses, start, kappa_max=100.0, max_iter=1)
+    assert np.all(np.abs(np.linalg.norm(fit.mixture.means, axis=1) - 1.0) < 1e-12)
+    assert fit.mixture.means[1] @ X_AXIS > 0.9  # still points at the atoms it was fitted to
+
+
 def test_fit_recovers_the_generating_mixture_from_binned_draws() -> None:
     """Best of 5 k-means++ starts on 1e5 binned draws returns the weights, directions and widths of the truth."""
     directions, masses, truth = _mixture_data(seed=4)

@@ -228,12 +228,15 @@ def _m_step(
     counts = np.concatenate([[masses @ responsibilities[:, 0]], lobe_mass]) + (dirichlet - 1.0)
     means, kappas = mixture.means.copy(), mixture.kappas.copy()
     for j in range(means.shape[0]):
-        norm = float(np.linalg.norm(resultant[j]))
         if lobe_mass[j] <= 0.0:
             continue  # no mass: direction and concentration are undetermined, keep them
-        kappas[j] = inverse_langevin(min(norm / lobe_mass[j], 1.0), kappa_max)
-        if norm > 0.0:
-            means[j] = resultant[j] / norm
+        # Scale by the largest component first: a dying lobe's resultant (~1e-160) would square into subnormals.
+        scale = float(np.abs(resultant[j]).max())
+        direction = resultant[j] / scale if scale > 0.0 else resultant[j]
+        length = float(np.linalg.norm(direction))
+        kappas[j] = inverse_langevin(min(length * (scale / lobe_mass[j]), 1.0), kappa_max)
+        if scale > 0.0:
+            means[j] = direction / length
     return FvmlMixture(counts / counts.sum(), means, kappas, mixture.symmetry)
 
 
